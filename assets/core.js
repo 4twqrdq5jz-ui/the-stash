@@ -132,7 +132,7 @@ function anniversary(created, now){
 function badges(p){
   if (!p) return "";
   const a = p.created_at ? anniversary(p.created_at) : null;
-  return (a && a.today ? '<span class="badge anniv" title="' + ordinal(a.years) + ' Stash anniversary today">🎂 ' + a.years + (a.years === 1 ? " year" : " years") + '</span>' : "") + (p.is_verified ? '<span class="badge verified" title="Verified account" aria-label="Verified account">✓</span>' : "") + (p.is_founder ? '<span class="badge founder" title="Founding account">Founder</span>' : "") + (p.kind === "channel" ? '<span class="badge channel">Channel</span>' : "") + (p.is_model ? '<span class="badge model">Model</span>' : "");
+  return (a && a.today ? '<span class="badge anniv" title="' + ordinal(a.years) + ' Stash anniversary today">🎂 ' + a.years + (a.years === 1 ? " year" : " years") + '</span>' : "") + (p.is_verified ? '<span class="badge verified" title="Verified account" aria-label="Verified account"><img src="/assets/verified.png" alt=""></span>' : "") + (p.is_founder ? '<span class="badge founder" title="Founding account">Founder</span>' : "") + (p.kind === "channel" ? '<span class="badge channel">Channel</span>' : "") + (p.is_model ? '<span class="badge model">Model</span>' : "");
 }
 const displayName = p => p ? (p.display_name || p.username || "Unknown") : "Unknown";
 function chAvatar(c, size){ return '<span class="chav" style="width:' + size + 'px;height:' + size + 'px;font-size:' + Math.round(size * .45) + 'px;background:' + colorFor(c ? c.id : "x") + '" aria-hidden="true">' + initials(c ? c.name : "?") + '</span>'; }

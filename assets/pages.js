@@ -11,6 +11,15 @@ const notFound = (what) => empty(what + " not found", "It may have been deleted,
 const grid = (vids, maps, opts) => '<div class="grid">' + vids.map(v => vcard(v, maps, opts)).join("") + '</div>';
 function setTitle(t){ document.title = t ? t + " | The Stash" : "The Stash"; }
 const isChannel = p => !!(p && p.kind === "channel");
+const profileLinkPlatforms = [
+  { name: "X", icon: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M18.9 1.2h3.7l-8.1 9.2L24 22.9h-7.4l-5.8-7.6-6.6 7.6H.5l8.6-9.8L0 1.2h7.6l5.2 6.9zm-1.3 19.5h2L6.5 3.2H4.3z"/></svg>' },
+  { name: "Instagram", icon: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none"/></svg>' },
+  { name: "Snapchat", icon: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2.1c-3.2 0-5.3 2.4-5.3 5.5 0 .8.1 1.5.4 2.2-.1 1-1 1.8-2.1 2.2l-.4.1c-.7.3-.5 1.2.2 1.4l1.5.4c.5 1 1.4 1.7 2.7 1.7.7 0 1.2-.3 1.7-.6.4.3.9.6 1.6.6s1.2-.3 1.6-.6c.5.3 1 .6 1.7.6 1.3 0 2.2-.7 2.7-1.7l1.5-.4c.7-.2.9-1.1.2-1.4l-.4-.1c-1.1-.4-2-1.2-2.1-2.2.3-.7.4-1.4.4-2.2 0-3.1-2.1-5.5-5.3-5.5z"/></svg>' },
+  { name: "Facebook", icon: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M13.5 21v-8h2.7l.4-3.1h-3.1v-2c0-.9.3-1.5 1.6-1.5h1.7V3.6c-.3 0-1.3-.1-2.5-.1-2.5 0-4.2 1.5-4.2 4.3v2.1H7.3V13h2.8v8z"/></svg>' },
+  { name: "OnlyFans", icon: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M8.2 5.4a6.6 6.6 0 1 0 0 13.2 6.6 6.6 0 0 0 0-13.2zm0 9.3a2.7 2.7 0 1 1 0-5.4 2.7 2.7 0 0 1 0 5.4zM15.2 5h2.6l-.6 2.8h2.6l-.5 2.4h-2.6l-.2 1.1h2.5l-.5 2.4H16l-.9 4.2h-2.7l2.8-12.9z"/></svg>' },
+  { name: "Other website", icon: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M8.5 15.5 15.5 8.5M9 8h.01M16 16h.01"/></svg>' }
+];
+const profileLinkIcon = label => (profileLinkPlatforms.find(x => x.name.toLowerCase() === String(label || "").toLowerCase()) || profileLinkPlatforms[profileLinkPlatforms.length - 1]).icon;
 
 /* ---------- shared data ---------- */
 async function myState(){
@@ -219,14 +228,7 @@ function openEditProfile(target, onSaved){
   const p = target || S.profile;
   if (!S.manages(p.id)){ toast("You can't edit this profile."); return; }
   const chan = isChannel(p);
-  const platforms = [
-    { name: "X", icon: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M18.9 1.2h3.7l-8.1 9.2L24 22.9h-7.4l-5.8-7.6-6.6 7.6H.5l8.6-9.8L0 1.2h7.6l5.2 6.9zm-1.3 19.5h2L6.5 3.2H4.3z"/></svg>' },
-    { name: "Instagram", icon: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none"/></svg>' },
-    { name: "Snapchat", icon: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2.1c-3.2 0-5.3 2.4-5.3 5.5 0 .8.1 1.5.4 2.2-.1 1-1 1.8-2.1 2.2l-.4.1c-.7.3-.5 1.2.2 1.4l1.5.4c.5 1 1.4 1.7 2.7 1.7.7 0 1.2-.3 1.7-.6.4.3.9.6 1.6.6s1.2-.3 1.6-.6c.5.3 1 .6 1.7.6 1.3 0 2.2-.7 2.7-1.7l1.5-.4c.7-.2.9-1.1.2-1.4l-.4-.1c-1.1-.4-2-1.2-2.1-2.2.3-.7.4-1.4.4-2.2 0-3.1-2.1-5.5-5.3-5.5z"/></svg>' },
-    { name: "Facebook", icon: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M13.5 21v-8h2.7l.4-3.1h-3.1v-2c0-.9.3-1.5 1.6-1.5h1.7V3.6c-.3 0-1.3-.1-2.5-.1-2.5 0-4.2 1.5-4.2 4.3v2.1H7.3V13h2.8v8z"/></svg>' },
-    { name: "OnlyFans", icon: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M8.2 5.4a6.6 6.6 0 1 0 0 13.2 6.6 6.6 0 0 0 0-13.2zm0 9.3a2.7 2.7 0 1 1 0-5.4 2.7 2.7 0 0 1 0 5.4zM15.2 5h2.6l-.6 2.8h2.6l-.5 2.4h-2.6l-.2 1.1h2.5l-.5 2.4H16l-.9 4.2h-2.7l2.8-12.9z"/></svg>' },
-    { name: "Other website", icon: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M8.5 15.5 15.5 8.5M9 8h.01M16 16h.01"/></svg>' }
-  ];
+  const platforms = profileLinkPlatforms;
   const knownPlatform = label => platforms.find(x => x.name.toLowerCase() === String(label || "").toLowerCase())?.name || "Other website";
   const st = { avatarBlob: null, removeAvatar: false, bannerBlob: null, bannerPreset: p.banner_preset || null, bannerPath: p.banner_path || null,
     openLinkIndex: -1, links: (Array.isArray(p.links) ? p.links : []).map(l => ({ label: knownPlatform(l.label), url: l.url || "" })) };
@@ -234,7 +236,7 @@ function openEditProfile(target, onSaved){
   const hasAvatar = () => !!(st.avatarBlob || (!st.removeAvatar && p.avatar_path));
   const hasBanner = () => !!(st.bannerBlob || st.bannerPath || st.bannerPreset);
   const platformIcon = name => (platforms.find(x => x.name === name) || platforms[platforms.length - 1]).icon;
-  const linksHtml = () => st.links.map((l, i) => '<div class="linkrow"><div class="platform-picker"><button type="button" class="platform-select" data-linkselect="' + i + '" aria-haspopup="menu" aria-expanded="' + (st.openLinkIndex === i) + '">' + platformIcon(l.label) + '<span>' + esc(l.label) + '</span><span class="platform-chevron" aria-hidden="true">⌄</span></button>' +
+  const linksHtml = () => st.links.map((l, i) => '<div class="linkrow"><div class="platform-picker"><button type="button" class="platform-select" data-linkselect="' + i + '" aria-label="' + esc(l.label) + '" title="' + esc(l.label) + '" aria-haspopup="menu" aria-expanded="' + (st.openLinkIndex === i) + '">' + platformIcon(l.label) + '<span class="platform-chevron" aria-hidden="true">⌄</span></button>' +
     '<div class="platform-options" role="menu" ' + (st.openLinkIndex === i ? "" : "hidden") + '>' + platforms.map(x => '<button type="button" role="menuitem" data-linkplatform="' + i + '" data-platform="' + esc(x.name) + '">' + x.icon + '<span>' + esc(x.name) + '</span></button>').join("") + '</div></div>' +
     '<input class="input" data-li="' + i + '" data-k="url" placeholder="https://…" maxlength="300" value="' + esc(l.url) + '" aria-label="' + esc(l.label) + ' URL"><button class="btn sm ghost" data-rm="' + i + '">Remove</button></div>').join("") +
     (st.links.length < 5 ? '<button class="btn sm ghost" data-addlink="1">Add link</button>' : '<span class="vsmall">You can add up to 5 links.</span>');
@@ -1110,7 +1112,7 @@ PAGES.profile = async () => {
     if (ann.today) h += '<div class="annivbar" role="status"><span class="cake" aria-hidden="true">🎂</span><div><b>' + (isMe ? "Happy " + S.ordinal(ann.years) + " Stash anniversary!" : "It's @" + esc(p.username) + "'s " + S.ordinal(ann.years) + " Stash anniversary") + '</b><span>' + (isMe ? "You joined on " + esc(ann.joinedFull) + ". Thanks for being here." : "Joined " + esc(ann.joinedFull) + ".") + '</span></div></div>';
     if (p.bio) h += '<p class="bio">' + esc(p.bio) + '</p>';
     const links = (Array.isArray(p.links) ? p.links : []).map(l => ({ label: l.label, url: S.safeUrl(l.url) })).filter(l => l.url);
-    if (links.length) h += '<div class="links">' + links.map(l => '<a href="' + esc(l.url) + '" target="_blank" rel="noopener noreferrer nofollow">' + esc(l.label || new URL(l.url).hostname) + '</a>').join("") + '</div>';
+    if (links.length) h += '<div class="links">' + links.map(l => { const label = l.label || new URL(l.url).hostname; return '<a href="' + esc(l.url) + '" target="_blank" rel="noopener noreferrer nofollow" aria-label="' + esc(label) + '" title="' + esc(label) + '">' + profileLinkIcon(l.label) + '</a>'; }).join("") + '</div>';
     if (manager) h += '<div class="managedby">Run by <a class="who" href="' + esc(profileUrl(manager)) + '">' + avatar(manager, 26) + '<span class="name">' + nameLine(manager) + '</span></a></div>';
     if (S.isFounder()){
       h += '<div class="adminbox" role="group" aria-label="Admin tools"><b>Admin</b>' +
