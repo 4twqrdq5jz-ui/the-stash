@@ -219,14 +219,29 @@ function openEditProfile(target, onSaved){
   const p = target || S.profile;
   if (!S.manages(p.id)){ toast("You can't edit this profile."); return; }
   const chan = isChannel(p);
-  const st = { avatarBlob: null, removeAvatar: false, bannerBlob: null, bannerPreset: p.banner_preset || null, bannerPath: p.banner_path || null, picking: false,
-    links: (Array.isArray(p.links) ? p.links : []).map(l => ({ label: l.label || "", url: l.url || "" })) };
+  const platforms = [
+    { name: "X", icon: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M18.9 1.2h3.7l-8.1 9.2L24 22.9h-7.4l-5.8-7.6-6.6 7.6H.5l8.6-9.8L0 1.2h7.6l5.2 6.9zm-1.3 19.5h2L6.5 3.2H4.3z"/></svg>' },
+    { name: "Instagram", icon: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none"/></svg>' },
+    { name: "Snapchat", icon: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2.1c-3.2 0-5.3 2.4-5.3 5.5 0 .8.1 1.5.4 2.2-.1 1-1 1.8-2.1 2.2l-.4.1c-.7.3-.5 1.2.2 1.4l1.5.4c.5 1 1.4 1.7 2.7 1.7.7 0 1.2-.3 1.7-.6.4.3.9.6 1.6.6s1.2-.3 1.6-.6c.5.3 1 .6 1.7.6 1.3 0 2.2-.7 2.7-1.7l1.5-.4c.7-.2.9-1.1.2-1.4l-.4-.1c-1.1-.4-2-1.2-2.1-2.2.3-.7.4-1.4.4-2.2 0-3.1-2.1-5.5-5.3-5.5z"/></svg>' },
+    { name: "Facebook", icon: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M13.5 21v-8h2.7l.4-3.1h-3.1v-2c0-.9.3-1.5 1.6-1.5h1.7V3.6c-.3 0-1.3-.1-2.5-.1-2.5 0-4.2 1.5-4.2 4.3v2.1H7.3V13h2.8v8z"/></svg>' },
+    { name: "OnlyFans", icon: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M8.2 5.4a6.6 6.6 0 1 0 0 13.2 6.6 6.6 0 0 0 0-13.2zm0 9.3a2.7 2.7 0 1 1 0-5.4 2.7 2.7 0 0 1 0 5.4zM15.2 5h2.6l-.6 2.8h2.6l-.5 2.4h-2.6l-.2 1.1h2.5l-.5 2.4H16l-.9 4.2h-2.7l2.8-12.9z"/></svg>' },
+    { name: "Other website", icon: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M8.5 15.5 15.5 8.5M9 8h.01M16 16h.01"/></svg>' }
+  ];
+  const knownPlatform = label => platforms.find(x => x.name.toLowerCase() === String(label || "").toLowerCase())?.name || "Other website";
+  const st = { avatarBlob: null, removeAvatar: false, bannerBlob: null, bannerPreset: p.banner_preset || null, bannerPath: p.banner_path || null,
+    openLinkIndex: -1, links: (Array.isArray(p.links) ? p.links : []).map(l => ({ label: knownPlatform(l.label), url: l.url || "" })) };
   const urls = [];
   const hasAvatar = () => !!(st.avatarBlob || (!st.removeAvatar && p.avatar_path));
   const hasBanner = () => !!(st.bannerBlob || st.bannerPath || st.bannerPreset);
-  const linksHtml = () => st.links.map((l, i) => '<div class="linkrow"><input class="input" data-li="' + i + '" data-k="label" placeholder="Label, e.g. Portfolio" maxlength="40" value="' + esc(l.label) + '" aria-label="Link ' + (i + 1) + ' label"><input class="input" data-li="' + i + '" data-k="url" placeholder="https://…" maxlength="300" value="' + esc(l.url) + '" aria-label="Link ' + (i + 1) + ' address"><button class="btn sm ghost" data-rm="' + i + '">Remove</button></div>').join("") + (st.links.length < 5 ? '<button class="btn sm ghost" data-addlink="1">Add link</button>' : '<span class="vsmall">You can add up to 5 links.</span>');
-  openModal('<h2>' + (chan ? "Edit channel" : "Edit profile") + '</h2><div class="mediaedit"><div class="banner" id="epBanner"></div><div class="avwrap" id="epAv"></div></div>' +
-    '<div class="mediabtns" id="epMediaBtns"></div><div id="epPicker"></div>' +
+  const platformIcon = name => (platforms.find(x => x.name === name) || platforms[platforms.length - 1]).icon;
+  const linksHtml = () => st.links.map((l, i) => '<div class="linkrow"><div class="platform-picker"><button type="button" class="platform-select" data-linkselect="' + i + '" aria-haspopup="menu" aria-expanded="' + (st.openLinkIndex === i) + '">' + platformIcon(l.label) + '<span>' + esc(l.label) + '</span><span class="platform-chevron" aria-hidden="true">⌄</span></button>' +
+    '<div class="platform-options" role="menu" ' + (st.openLinkIndex === i ? "" : "hidden") + '>' + platforms.map(x => '<button type="button" role="menuitem" data-linkplatform="' + i + '" data-platform="' + esc(x.name) + '">' + x.icon + '<span>' + esc(x.name) + '</span></button>').join("") + '</div></div>' +
+    '<input class="input" data-li="' + i + '" data-k="url" placeholder="https://…" maxlength="300" value="' + esc(l.url) + '" aria-label="' + esc(l.label) + ' URL"><button class="btn sm ghost" data-rm="' + i + '">Remove</button></div>').join("") +
+    (st.links.length < 5 ? '<button class="btn sm ghost" data-addlink="1">Add link</button>' : '<span class="vsmall">You can add up to 5 links.</span>');
+  openModal('<h2>' + (chan ? "Edit channel" : "Edit profile") + '</h2><div class="mediaedit">' +
+    '<label class="banner-edit" aria-label="Click to upload or change banner"><div class="banner" id="epBanner"></div><span class="media-camera" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 7h3l1.5-2h7L17 7h3v12H4z"/><circle cx="12" cy="13" r="3.5"/></svg><span>' + (hasBanner() ? "Change banner" : "Add banner") + '</span></span><input type="file" id="epBnF" aria-label="Upload or change banner" accept="image/png,image/jpeg,image/webp" class="sr"></label>' +
+    '<label class="avatar-edit" aria-label="Click to upload or change profile picture"><span class="av" id="epAv" style="width:76px;height:76px;font-size:32px"></span><span class="avatar-camera" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 7h3l1.5-2h7L17 7h3v12H4z"/><circle cx="12" cy="13" r="3.5"/></svg></span><input type="file" id="epAvF" aria-label="Upload or change profile picture" accept="image/png,image/jpeg,image/webp" class="sr"></label>' +
+    '<div class="media-removes" id="epMediaRemoves"></div></div>' +
     '<div class="field"><label for="epUser">Username</label><input class="input" id="epUser" maxlength="24" autocapitalize="off" spellcheck="false" value="' + esc(p.username) + '"></div>' +
     '<div class="field"><label for="epName">' + (chan ? "Channel name" : "Profile name") + '</label><input class="input" id="epName" maxlength="50" value="' + esc(p.display_name) + '"></div>' +
     '<div class="field"><label for="epBio">' + (chan ? "About" : "Bio") + ' <span class="hint">up to 300 characters</span></label><textarea id="epBio" maxlength="300" style="min-height:80px">' + esc(p.bio) + '</textarea></div>' +
@@ -242,30 +257,25 @@ function openEditProfile(target, onSaved){
       $("#epBanner", m).innerHTML = bsrc ? '<img src="' + esc(bsrc) + '" alt="Banner preview">' : '<div style="width:100%;height:100%;background:linear-gradient(120deg,' + colorFor(p.id) + ',var(--surface-2))"></div>';
       let asrc = "";
       if (st.avatarBlob){ asrc = URL.createObjectURL(st.avatarBlob); urls.push(asrc); } else if (!st.removeAvatar && p.avatar_path) asrc = S.pub("images", p.avatar_path);
-      $("#epAv", m).innerHTML = '<span class="av" style="width:76px;height:76px;font-size:32px;background:' + colorFor(p.id) + '">' + (asrc ? '<img src="' + esc(asrc) + '" alt="Profile picture preview">' : initials(p.display_name || p.username)) + '</span>';
-      $("#epMediaBtns", m).innerHTML = '<label class="btn sm ghost" style="cursor:pointer">' + (hasAvatar() ? "Change photo" : "Add photo") + '<input type="file" id="epAvF" accept="image/png,image/jpeg,image/webp" class="sr"></label>' +
-        (hasAvatar() ? '<button class="btn sm ghost" id="epAvX">Remove photo</button>' : "") +
-        '<button class="btn sm ghost" id="epBnC" aria-expanded="' + st.picking + '">' + (st.picking ? "Done choosing" : (hasBanner() ? "Change banner" : "Add banner")) + '</button>' +
-        (hasBanner() ? '<button class="btn sm ghost" id="epBnX">Remove banner</button>' : "");
+      $("#epAv", m).style.background = colorFor(p.id);
+      $("#epAv", m).innerHTML = asrc ? '<img src="' + esc(asrc) + '" alt="Profile picture preview">' : initials(p.display_name || p.username);
+      $("#epMediaRemoves", m).innerHTML = (hasAvatar() ? '<button type="button" class="media-remove avatar-remove" id="epAvX" aria-label="Remove profile picture">×</button>' : "") +
+        (hasBanner() ? '<button type="button" class="media-remove banner-remove" id="epBnX" aria-label="Remove banner">×</button>' : "");
       $("#epAvF", m).addEventListener("change", async e => { const f = e.target.files[0]; e.target.value = ""; if (!f) return; try { st.avatarBlob = await S.cropImage(f, 400, 400); st.removeAvatar = false; err.textContent = ""; paint(); } catch(x){ err.textContent = x.message; } });
-      const ax = $("#epAvX", m); if (ax) ax.addEventListener("click", () => { st.avatarBlob = null; st.removeAvatar = true; paint(); });
-      $("#epBnC", m).addEventListener("click", () => { st.picking = !st.picking; paint(); });
-      const bx = $("#epBnX", m); if (bx) bx.addEventListener("click", () => { st.bannerBlob = null; st.bannerPreset = null; st.bannerPath = null; st.picking = false; paint(); });
-      const pk = $("#epPicker", m);
-      if (!st.picking){ pk.innerHTML = ""; return; }
-      pk.innerHTML = '<div class="field" style="margin-top:12px"><label>Choose a banner</label><div class="bannerpick" role="group" aria-label="Banners">' +
-        '<label class="up" title="Upload your own">Upload your own<input type="file" id="epBnF" accept="image/png,image/jpeg,image/webp" class="sr"></label>' +
-        Object.keys(S.BANNERS).map(id => '<button type="button" data-preset="' + id + '" class="' + (st.bannerPreset === id && !st.bannerBlob ? "sel" : "") + '" aria-pressed="' + (st.bannerPreset === id && !st.bannerBlob) + '" aria-label="' + esc(S.BANNERS[id].name) + '"><img src="' + S.presetUrl(id) + '" alt=""><span class="lbl">' + esc(S.BANNERS[id].name) + '</span></button>').join("") +
-        '</div><p class="vsmall" style="margin-top:6px">Uploaded banners are cropped to 1800 × 450. Wide images look best.</p></div>';
-      pk.querySelectorAll("[data-preset]").forEach(b => b.addEventListener("click", () => { st.bannerPreset = b.dataset.preset; st.bannerBlob = null; st.bannerPath = null; paint(); }));
       $("#epBnF", m).addEventListener("change", async e => { const f = e.target.files[0]; e.target.value = ""; if (!f) return; try { st.bannerBlob = await S.cropImage(f, 1800, 450); st.bannerPreset = null; st.bannerPath = null; err.textContent = ""; paint(); } catch(x){ err.textContent = x.message; } });
+      const ax = $("#epAvX", m); if (ax) ax.addEventListener("click", () => { st.avatarBlob = null; st.removeAvatar = true; paint(); });
+      const bx = $("#epBnX", m); if (bx) bx.addEventListener("click", () => { st.bannerBlob = null; st.bannerPreset = null; st.bannerPath = null; paint(); });
     };
     const paintLinks = () => { $("#epLinks", m).innerHTML = linksHtml(); };
     paint(); paintLinks();
     $("#epLinks", m).addEventListener("input", e => { const i = e.target.dataset.li; if (i != null) st.links[+i][e.target.dataset.k] = e.target.value; });
     $("#epLinks", m).addEventListener("click", e => {
-      if (e.target.dataset.rm != null){ st.links.splice(+e.target.dataset.rm, 1); paintLinks(); }
-      else if (e.target.dataset.addlink && st.links.length < 5){ st.links.push({ label: "", url: "" }); paintLinks(); const rows = $("#epLinks", m).querySelectorAll(".linkrow"); rows[rows.length - 1].querySelector("input").focus(); }
+      const target = e.target.closest("button");
+      if (!target) return;
+      if (target.dataset.rm != null){ st.links.splice(+target.dataset.rm, 1); st.openLinkIndex = -1; paintLinks(); }
+      else if (target.dataset.addlink && st.links.length < 5){ st.links.push({ label: "Other website", url: "" }); paintLinks(); const rows = $("#epLinks", m).querySelectorAll(".linkrow"); rows[rows.length - 1].querySelector("input").focus(); }
+      else if (target.dataset.linkselect != null){ const i = +target.dataset.linkselect; st.openLinkIndex = st.openLinkIndex === i ? -1 : i; paintLinks(); }
+      else if (target.dataset.linkplatform != null){ st.links[+target.dataset.linkplatform].label = target.dataset.platform; st.openLinkIndex = -1; paintLinks(); }
     });
     $("#epSave", m).addEventListener("click", async () => {
       const save = $("#epSave", m);
@@ -273,7 +283,7 @@ function openEditProfile(target, onSaved){
       if (!S.USER_RE.test(username)){ err.textContent = "Usernames are 3 to 24 characters using letters, numbers, _ and . (not starting with a dot)."; return; }
       const links = [];
       for (const l of st.links){
-        if (!l.url.trim() && !l.label.trim()) continue;
+        if (!l.url.trim()) continue;
         const u = S.safeUrl(l.url); if (!u){ err.textContent = "“" + (l.url || l.label) + "” isn't a valid web address. Use a link like https://example.com."; return; }
         links.push({ label: l.label.trim().slice(0, 40), url: u });
       }
@@ -775,7 +785,7 @@ PAGES.upload = async () => {
   if (!S.signedIn()){ el.innerHTML = empty("Sign in to upload", "Uploading is for verified models. Sign in, then apply from the Model tab on your profile.", signInCta); return; }
   if (!S.canUpload()){ el.innerHTML = empty("Uploading is for verified models", "To keep everyone on The Stash safe, only creators whose age and ID we've checked can upload. Apply from your profile and you can start once you're approved.", '<a class="btn primary" href="' + esc(profileUrl(S.profile)) + '&tab=model">Apply to be a model</a>'); return; }
   const MAXMB = +S.cfg.MAX_VIDEO_MB || 50;
-  const cats = await loadCategories();
+  const cats = await loadCategories(true);
   const maxLabel = MAXMB >= 1048576 ? +(MAXMB / 1048576).toFixed(1) + " TB" : MAXMB >= 1024 ? +(MAXMB / 1024).toFixed(1) + " GB" : MAXMB + " MB";
   const targets = S.postAs();
   const want = param("to");
@@ -785,7 +795,7 @@ PAGES.upload = async () => {
     '<div id="upform" hidden><div class="preview"><video id="vprev" controls playsinline muted></video></div><div class="vsmall" id="vinfo" style="margin-top:6px"></div>' +
     '<div class="field"><label for="vtitle">Title <span class="hint">(required)</span></label><input class="input" id="vtitle" maxlength="100"></div>' +
     '<div class="field"><label>Categories <span class="hint">suggested automatically; review before publishing</span></label>' + categoryPicker("vcats", cats, param("cat") ? (cats.find(c => c.slug === param("cat")) || {}).id : "") + '</div>' +
-    '<div class="field"><label>Jump to actions <span class="hint">suggested automatically; review names and times</span></label>' + actionEditor("vactions", []) + '</div>' +
+    '<div class="field"><label>Jump to actions <span class="hint">optional; add moments manually</span></label>' + actionEditor("vactions", []) + '</div>' +
     '<div class="field"><label>Models <span class="hint">optional. Every model you tag must approve before the video goes public.</span></label><div id="vmodels"></div></div>' +
     '<div class="field"><label for="vto">Post to</label><select id="vto">' + targets.map(t => '<option value="' + esc(t.id) + '">' + esc(displayName(t)) + ' (@' + esc(t.username) + ')' + (isChannel(t) ? ", channel" : ", your profile") + '</option>').join("") + '</select>' +
       (targets.some(isChannel) ? "" : '<p class="vsmall" style="margin:6px 0 0">Videos post to your profile, where people can follow you.</p>') + '</div>' +
@@ -858,17 +868,6 @@ PAGES.upload = async () => {
   };
   const lockSuggestions = locked => {
     $("#vcats").querySelectorAll("input").forEach(input => { input.disabled = locked; });
-    $("#vactions").querySelectorAll("input,button").forEach(input => { input.disabled = locked; });
-  };
-  const setSuggestedActions = actions => {
-    const root = $("#vactions"), add = root.querySelector("[data-action-add]");
-    root.querySelectorAll(".jumpeditrow").forEach(row => row.remove());
-    for (const action of actions){
-      add.insertAdjacentHTML("beforebegin", '<div class="jumpeditrow"><div class="field"><label>Action name</label><input class="input" data-action-name maxlength="80" required placeholder="Action"></div><div class="field"><label>Time</label><div class="xrow"><input class="input" data-action-time required inputmode="numeric" placeholder="2:15"><button class="btn sm ghost" data-action-now type="button">Use now</button><button class="btn sm ghost" data-action-remove type="button" aria-label="Remove action">×</button></div></div></div>');
-      const row = add.previousElementSibling;
-      row.querySelector("[data-action-name]").value = action.name;
-      row.querySelector("[data-action-time]").value = S.clock(action.action_time);
-    }
   };
   const autoAnalyze = async run => {
     const isCancelled = () => run !== analysisSeq;
@@ -893,12 +892,11 @@ PAGES.upload = async () => {
       const existing = new Set([...$("#vcats").querySelectorAll("input:checked")].map(input => input.value));
       result.categories.forEach(id => existing.add(id));
       $("#vcats").querySelectorAll("input").forEach(input => { input.checked = existing.has(input.value); });
-      setSuggestedActions(result.actions);
       $("#prog").querySelector("i").style.width = "100%";
-      $("#progText").textContent = "Auto-detection suggested " + result.categories.length + " categor" + (result.categories.length === 1 ? "y" : "ies") + " and " + result.actions.length + " jump-to action" + (result.actions.length === 1 ? "" : "s") + ". Review them before publishing.";
+      $("#progText").textContent = "Auto-detection suggested " + result.categories.length + " categor" + (result.categories.length === 1 ? "y" : "ies") + ". Review them before publishing.";
     } catch(error){
       if (isCancelled()) return;
-      $("#progText").textContent = "Automatic suggestions weren't available: " + (error && error.message || "video analysis failed") + " Add categories and actions manually.";
+      $("#progText").textContent = "Automatic category suggestions weren't available: " + (error && error.message || "video analysis failed") + " Add categories manually; jump-to actions can still be added below.";
     } finally {
       if (!isCancelled()){
         analysisPending = false;
@@ -911,7 +909,7 @@ PAGES.upload = async () => {
   function pick(f, o){
     o = o || {};
     const type = S.videoType(f);
-    if (!type){ toast("Choose a video file to get automatic category and action suggestions."); return; }
+    if (!type){ toast("Choose a video file to get automatic category suggestions."); return; }
     if (f.size > MAXMB * 1048576){ toast("That video is " + (f.size / 1048576).toFixed(0) + " MB. The limit is " + maxLabel + "."); return; }
     const run = ++analysisSeq;
     if (!o.imported) dropImported();
