@@ -5,7 +5,7 @@ A gay adult video site for adults 18+. Anyone 18 or older can watch without an a
 **Profiles, channels and models.**
 - Everyone gets a personal profile, which people *follow*.
 - Channels are profiles people *subscribe* to. Only the founding account **@daphuq_** can create them, from the **Admin** page.
-- Members can apply to be **models** from the Model tab on their profile. They send their legal name, date of birth, a photo of their ID and a selfie holding it. You review each one on the Admin page.
+- Members can apply to be **models** from the **Become a verified model** page linked in the footer. They send their legal name, date of birth, a photo of their ID and a selfie holding it. You review each one on the Admin page.
 - Only verified models (and the founding account) can upload.
 - New member profiles automatically follow the founder. The founder, approved models, and the reserved **@thestash** website account have a verification mark.
 - The **@thestash** username is reserved for the website account and can only be claimed by its designated account email or provisioned by site administration.
@@ -24,6 +24,7 @@ Sign-in options are email and password (with a weak/fair/strong meter and confir
 | `login/` | The full-page sign-in and sign-up screen at **thestash.gay/login** |
 | `watch/` | The video player page (`/watch/?v=…`) |
 | `upload/` | The upload page |
+| `model/` | Model applications and tag management |
 | `profile/` (people and channels), `library/`, `subscriptions/`, `playlist/`, `search/` | The other pages |
 | `assets/config.js` | Site configuration: Supabase keys, upload limits, support details and optional legacy Stream playback code |
 | `assets/login-bg.svg` | The login page background. Swap in your own image (see below) |

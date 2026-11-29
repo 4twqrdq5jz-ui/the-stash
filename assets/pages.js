@@ -108,7 +108,7 @@ function modelPicker(root, initial){
     if (!qi.value.trim()){ res.hidden = true; qi.setAttribute("aria-expanded", "false"); return; }
     res.hidden = false; qi.setAttribute("aria-expanded", "true");
     const list = results.filter(p => !chosen.some(c => c.id === p.id));
-    res.innerHTML = list.length ? list.map(p => '<button type="button" role="option" data-add="' + esc(p.id) + '">' + avatar(p, 28) + '<span><b>' + esc(displayName(p)) + '</b> @' + esc(p.username) + '</span></button>').join("") : '<div class="vsmall" style="padding:10px">No verified models match. People become models by applying on their profile.</div>';
+    res.innerHTML = list.length ? list.map(p => '<button type="button" role="option" data-add="' + esc(p.id) + '">' + avatar(p, 28) + '<span><b>' + esc(displayName(p)) + '</b> @' + esc(p.username) + '</span></button>').join("") : '<div class="vsmall" style="padding:10px">No verified models match. People can apply on the Become a verified model page.</div>';
   };
   chips.addEventListener("click", e => { const b = e.target.closest("[data-rm]"); if (!b) return; chosen = chosen.filter(p => p.id !== b.dataset.rm); paintChips(); });
   res.addEventListener("click", e => { const b = e.target.closest("[data-add]"); if (!b) return; const p = results.find(x => x.id === b.dataset.add); if (p && chosen.length < 20) chosen.push(p); qi.value = ""; paintChips(); paintRes(); qi.focus(); });
@@ -329,9 +329,9 @@ PAGES.home = async () => {
     const rows = must(await sb.from("video_feed").select("*").order("created_at", { ascending: false }).range(offset, offset + PAGE - 1)) || [];
     offset += rows.length; all = all.concat(rows);
     const maps = await hydrate(all);
-    if (!all.length){ el.innerHTML = empty("The stash is empty", "No videos are live yet. Verified models can upload, and videos go public once everyone in them has approved.", S.canUpload() ? '<a class="btn primary" href="/upload/">Upload a video</a>' : (S.signedIn() ? '<a class="btn primary" href="' + esc(profileUrl(S.profile)) + '&tab=model">Become a verified model</a>' : signInCta)); return; }
+    if (!all.length){ el.innerHTML = empty("The stash is empty", "No videos are live yet. Verified models can upload, and videos go public once everyone in them has approved.", S.canUpload() ? '<a class="btn primary" href="/upload/">Upload a video</a>' : '<a class="btn primary" href="/model/">Become a verified model</a>'); return; }
     const cats = await loadCategories();
-    el.innerHTML = annivNotice() + '<nav class="catchips" aria-label="Categories"><a class="catchip on" href="/">All</a><a class="catchcat" href="/categories/" aria-label="Browse categories" title="Categories"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></svg></a>' + cats.map(c => '<a class="catchip" href="' + esc(catUrl(c)) + '">' + esc(c.name) + '</a>').join("") + '</nav>' + grid(all, maps) + (rows.length === PAGE ? '<div class="more"><button class="btn" id="more">Show more</button></div>' : "");
+    el.innerHTML = annivNotice() + '<nav class="catchips" aria-label="Categories"><a class="catchip on" href="/">All</a><a class="catchcat" href="/categories/" aria-label="Browse categories" title="Categories"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></svg></a>' + cats.map(c => '<a class="catchip" href="' + esc(catUrl(c)) + '">' + esc(c.name) + '</a>').join("") + '</nav>' + grid(all, maps, { showVerified: true }) + (rows.length === PAGE ? '<div class="more"><button class="btn" id="more">Show more</button></div>' : "");
     wireAnniv();
     const mb = $("#more"); if (mb) mb.addEventListener("click", async () => { mb.disabled = true; mb.innerHTML = '<span class="spin"></span>Loading…'; try { await load(); } catch(e){ toast(errText(e)); mb.disabled = false; mb.textContent = "Show more"; } });
   };
@@ -577,8 +577,25 @@ PAGES.watch = async () => {
   el.innerHTML = '<div class="watch' + (theater ? " theater" : "") + '" id="watchGrid"><div class="wmain"><div id="player"></div>' +
     (clip ? '<div class="clipnote">You\'re watching a clip' + (clip.title ? ': <b>' + esc(clip.title) + '</b>' : "") + '. <a href="' + esc(watchUrl(v.id)) + '">Watch the full video</a></div>' : "") +
     '<h1 class="wtitle"></h1><div class="wsub" id="w-sub"></div><div id="w-models"></div><div id="w-meta"></div>' +
-    '<section class="related" id="w-related" aria-labelledby="relH"></section>' +
-    '<section class="comments" aria-labelledby="w-ccount"><h2 id="w-ccount">Comments</h2><div id="w-composer"></div><div id="w-clist"><div class="vsmall">Loading comments…</div></div></section></div><aside class="wside" id="w-next" aria-label="Recommended"></aside></div>';
+    '<div class="tabs watch-tabs" role="tablist" aria-label="Video details">' +
+      '<button role="tab" id="watchTabRelated" aria-controls="w-related" aria-selected="false" tabindex="-1" data-watch-tab="related">Related</button>' +
+      '<button role="tab" id="watchTabRecommended" aria-controls="w-next" aria-selected="true" tabindex="0" data-watch-tab="recommended">Recommended</button>' +
+      '<button role="tab" id="watchTabComments" aria-controls="w-comments" aria-selected="false" tabindex="-1" data-watch-tab="comments">Comments</button>' +
+    '</div>' +
+    '<section class="watch-panel" id="w-related" data-watch-panel="related" role="tabpanel" aria-labelledby="watchTabRelated" hidden></section>' +
+    '<section class="watch-panel" id="w-next" data-watch-panel="recommended" role="tabpanel" aria-labelledby="watchTabRecommended"></section>' +
+    '<section class="watch-panel comments" id="w-comments" data-watch-panel="comments" role="tabpanel" aria-labelledby="watchTabComments" hidden><h2 id="w-ccount">Comments</h2><div id="w-composer"></div><div id="w-clist"><div class="vsmall">Loading comments…</div></div></section>' +
+    '</div></div>';
+  const watchTabs = [...el.querySelectorAll("[data-watch-tab]")];
+  const showWatchTab = name => {
+    watchTabs.forEach(button => {
+      const selected = button.dataset.watchTab === name;
+      button.setAttribute("aria-selected", String(selected)); button.tabIndex = selected ? 0 : -1;
+    });
+    el.querySelectorAll("[data-watch-panel]").forEach(panel => { panel.hidden = panel.dataset.watchPanel !== name; });
+  };
+  watchTabs.forEach(button => button.addEventListener("click", () => showWatchTab(button.dataset.watchTab)));
+  showWatchTab("recommended");
   $(".wtitle", el).textContent = clip && clip.title ? clip.title : v.title;
   if (param("thumbfail") === "1") toast("The video published, but its thumbnail didn't upload. Use Edit to add one.");
   if (param("tagfail") === "1") toast("The video uploaded, but its model tags didn't save. Use Edit to manage tags.");
@@ -733,10 +750,10 @@ PAGES.watch = async () => {
     ]);
     const modelVids = await videosByIds([...new Set((byModel.data || []).map(r => r.video_id))].slice(0, 12));
     const rel = [...new Map([...modelVids, ...(byCat.data || []), ...(byOwner.data || [])].map(x => [x.id, x])).values()].slice(0, 8);
-    if (!rel.length){ $("#w-related").innerHTML = ""; return; }
+    if (!rel.length){ $("#w-related").innerHTML = '<p class="vsmall">No related videos yet.</p>'; return; }
     const maps = await hydrate(rel);
-    $("#w-related").innerHTML = '<h2 id="relH">Related</h2><div class="grid relgrid">' + rel.map(x => vcard(x, maps)).join("") + '</div>';
-  })().catch(() => { $("#w-related").innerHTML = ""; });
+    $("#w-related").innerHTML = '<div class="grid relgrid">' + rel.map(x => vcard(x, maps)).join("") + '</div>';
+  })().catch(() => { $("#w-related").innerHTML = '<p class="vsmall">Related videos couldn\'t load.</p>'; });
 
   // playlist panel and recommended
   (async () => {
@@ -774,18 +791,18 @@ PAGES.watch = async () => {
     }).sort((a, b) => b.sc - a.sc).slice(0, 20).map(o => o.x);
     if (!inPlaylist && scored.length){ nextUrl = watchUrl(scored[0].id); nextTitle = scored[0].title; }
     const maps = await hydrate(scored);
-    h += '<div class="rechead"><h2>Recommended</h2>' + (inPlaylist ? "" : '<label class="toggle"><input type="checkbox" id="autoT"' + (autoplayOn() ? " checked" : "") + '><span class="sw" aria-hidden="true"></span>Autoplay</label>') + '</div>' +
+    h += '<div class="rechead">' + (inPlaylist ? "" : '<label class="toggle"><input type="checkbox" id="autoT"' + (autoplayOn() ? " checked" : "") + '><span class="sw" aria-hidden="true"></span>Autoplay</label>') + '</div>' +
       (scored.length ? '<div class="nextlist">' + scored.map(x => vcard(x, maps, { compact: true })).join("") + '</div>' : '<p class="vsmall">Nothing else in the stash yet.</p>');
     $("#w-next").innerHTML = h;
     const at = $("#autoT"); if (at) at.addEventListener("change", () => { S.lsSet("stash:autoplay", at.checked ? "1" : "0"); if (!at.checked) cancelUpNext(); });
-  })().catch(() => { $("#w-next").innerHTML = ""; });
+  })().catch(() => { $("#w-next").innerHTML = '<p class="vsmall">Recommended videos couldn\'t load.</p>'; });
 };
 
 /* ----- upload ----- */
 PAGES.upload = async () => {
   setTitle("Upload"); const el = app();
-  if (!S.signedIn()){ el.innerHTML = empty("Sign in to upload", "Uploading is for verified models. Sign in, then apply from the Model tab on your profile.", signInCta); return; }
-  if (!S.canUpload()){ el.innerHTML = empty("Uploading is for verified models", "To keep everyone on The Stash safe, only creators whose age and ID we've checked can upload. Apply from your profile and you can start once you're approved.", '<a class="btn primary" href="' + esc(profileUrl(S.profile)) + '&tab=model">Apply to be a model</a>'); return; }
+  if (!S.signedIn()){ el.innerHTML = empty("Sign in to upload", "Uploading is for verified models. Sign in, then apply from the Become a verified model page.", '<a class="btn primary" href="/login/?mode=signup&next=%2Fupload%2F">Sign up</a> <a class="btn ghost" href="/login/?next=%2Fupload%2F">Sign in</a>'); return; }
+  if (!S.canUpload()){ el.innerHTML = empty("Uploading is for verified models", "To keep everyone on The Stash safe, only creators whose age and ID we've checked can upload. Apply from the Become a verified model page and you can start once you're approved.", '<a class="btn primary" href="/model/">Apply to be a model</a>'); return; }
   const MAXMB = +S.cfg.MAX_VIDEO_MB || 50;
   const cats = await loadCategories(true);
   const maxLabel = MAXMB >= 1048576 ? +(MAXMB / 1048576).toFixed(1) + " TB" : MAXMB >= 1024 ? +(MAXMB / 1024).toFixed(1) + " GB" : MAXMB + " MB";
@@ -1017,11 +1034,8 @@ PAGES.upload = async () => {
   paintSource();
 };
 
-/* ---------- model tab (apply, status, tag requests) ---------- */
-function modelInfo(p){
-  return '<div class="reqbox"><h3>' + esc(displayName(p)) + ' is a verified model</h3><p>Their age and identity were checked by The Stash. Videos they appear in, with their approval, are under Featured in.</p></div>';
-}
-async function modelTabMine(p){
+/* ---------- model application and tag management ---------- */
+async function modelToolsMine(p){
   if (p.is_model){
     const pend = must(await sb.from("video_models").select("*").eq("model_id", p.id).eq("status", "pending").order("created_at", { ascending: false }).limit(100)) || [];
     const pv = await videosByIds(pend.map(r => r.video_id)), pm = await hydrate(pv);
@@ -1030,7 +1044,7 @@ async function modelTabMine(p){
     const row = (v, maps, pending) => { const o = maps.profiles.get(v.owner_id);
       return '<div class="plrow"><a class="thumb" href="' + esc(watchUrl(v.id)) + '">' + thumbInner(v) + '</a><div style="min-width:0"><a class="vtitle" href="' + esc(watchUrl(v.id)) + '">' + esc(v.title) + '</a><span class="vsub">by ' + esc(displayName(o)) + '</span></div><div class="acts">' +
         (pending ? '<button class="btn sm primary" data-tagok="' + esc(v.id) + '">Approve</button><button class="btn sm ghost" data-tagno="' + esc(v.id) + '">Decline</button>' : '<button class="btn sm ghost" data-tagno="' + esc(v.id) + '">Remove me</button>') + '</div></div>'; };
-    return '<div class="reqbox" style="margin-bottom:20px"><h3>You\'re a verified model ✓</h3><p>You can <a href="/upload/">upload videos</a>, and other models can tag you in theirs. A tag only shows once you approve it, and you can remove yourself from any video at any time.</p></div>' +
+    return '<div class="reqbox" style="margin-bottom:20px"><h3>You\'re a verified model <img class="verified-inline" src="/assets/verified.png" alt=""></h3><p>You can <a href="/upload/">upload videos</a>, and other models can tag you in theirs. A tag only shows once you approve it, and you can remove yourself from any video at any time.</p></div>' +
       '<h2 class="subh">Tag requests' + (pv.length ? " (" + pv.length + ")" : "") + '</h2>' + (pv.length ? '<div style="max-width:900px">' + pv.map(v => row(v, pm, true)).join("") + '</div>' : '<p class="vsmall">No one is waiting on you.</p>') +
       '<h2 class="subh">Videos you\'re in</h2>' + (av.length ? '<div style="max-width:900px">' + av.map(v => row(v, am, false)).join("") + '</div>' : '<p class="vsmall">Approved tags show up here.</p>');
   }
@@ -1050,13 +1064,13 @@ async function modelTabMine(p){
     '<label class="check"><input type="checkbox" id="maC3"><span>The information and documents I\'m sending are real and belong to me.</span></label>' +
     '<div class="err" id="maErr" role="alert"></div><div class="acts" style="margin-top:12px"><button class="btn primary" id="maGo">Send application</button></div></div>';
 }
-function wireModelTab(p, repaint){
-  const root = $("#ptab"); if (!root) return;
+function wireModelTools(p, repaint, container){
+  const root = container || $("#ptab"); if (!root) return;
   root.querySelectorAll("[data-tagok]").forEach(b => b.addEventListener("click", async () => { b.disabled = true; const r = await sb.from("video_models").update({ status: "approved" }).eq("video_id", b.dataset.tagok).eq("model_id", p.id); if (r.error){ toast(errText(r.error)); b.disabled = false; return; } toast("Tag approved"); repaint(); }));
   root.querySelectorAll("[data-tagno]").forEach(b => b.addEventListener("click", async () => { b.disabled = true; const r = await sb.from("video_models").delete().eq("video_id", b.dataset.tagno).eq("model_id", p.id); if (r.error){ toast(errText(r.error)); b.disabled = false; return; } toast("Removed"); repaint(); }));
-  const go = $("#maGo"); if (!go) return;
+  const go = $("#maGo", root); if (!go) return;
   go.addEventListener("click", async () => {
-    const err = $("#maErr"), stage = $("#maStage").value.trim(), legal = $("#maLegal").value.trim(), dob = $("#maDob").value, idf = $("#maId").files[0], sf = $("#maSelfie").files[0];
+    const err = $("#maErr", root), stage = $("#maStage", root).value.trim(), legal = $("#maLegal", root).value.trim(), dob = $("#maDob", root).value, idf = $("#maId", root).files[0], sf = $("#maSelfie", root).files[0];
     if (!stage){ err.textContent = "Add the name you want shown publicly."; return; }
     if (legal.length < 2){ err.textContent = "Add your legal name as it appears on your ID."; return; }
     if (!dob){ err.textContent = "Add your date of birth."; return; }
@@ -1064,7 +1078,7 @@ function wireModelTab(p, repaint){
     if (isNaN(d) || d > limit){ err.textContent = "You need to be 18 or older to be a model on The Stash."; return; }
     if (!idf || !sf){ err.textContent = "Add both a photo of your ID and a selfie holding it."; return; }
     if (idf.size > 10 * 1048576 || sf.size > 10 * 1048576){ err.textContent = "Each file needs to be under 10 MB."; return; }
-    if (!$("#maC1").checked || !$("#maC2").checked || !$("#maC3").checked){ err.textContent = "Tick all three boxes to apply."; return; }
+    if (!$("#maC1", root).checked || !$("#maC2", root).checked || !$("#maC3", root).checked){ err.textContent = "Tick all three boxes to apply."; return; }
     err.textContent = ""; go.disabled = true; go.innerHTML = '<span class="spin"></span>Sending…';
     const up = async (f, kind) => { const ext = (f.type.split("/")[1] || "jpg").replace("jpeg", "jpg"), path = S.user.id + "/" + kind + "-" + Date.now() + "." + ext; must(await sb.storage.from("verification").upload(path, f, { contentType: f.type })); return path; };
     try {
@@ -1074,6 +1088,23 @@ function wireModelTab(p, repaint){
     } catch(e){ err.textContent = e && e.code === "23505" ? "You already have an application waiting for review." : errText(e, "Your application didn't send. Try again."); go.disabled = false; go.textContent = "Send application"; }
   });
 }
+PAGES.model = async () => {
+  const el = app(); setTitle("Model");
+  if (!S.signedIn()){
+    const next = encodeURIComponent("/model/");
+    const cta = S.user
+      ? '<a class="btn primary" href="/login/?next=' + next + '">Finish sign-up</a>'
+      : '<a class="btn primary" href="/login/?mode=signup&next=' + next + '">Sign up</a> <a class="btn ghost" href="/login/?next=' + next + '">Sign in</a>';
+    el.innerHTML = empty("Become a verified model", "Sign in to apply or manage your model tags.", cta); return;
+  }
+  const p = S.profile;
+  if (isChannel(p)){ el.innerHTML = empty("Model tools are for personal profiles", "Model applications and tag management are available for personal profiles."); return; }
+  const paint = async () => {
+    el.innerHTML = '<div class="pagehead"><h1>Model</h1><a class="btn sm ghost" href="' + esc(profileUrl(p)) + '">Back to profile</a></div><div id="modelContent">' + await modelToolsMine(p) + '</div>';
+    wireModelTools(p, paint, $("#modelContent"));
+  };
+  await paint();
+};
 
 /* ----- profile (people and channels) ----- */
 PAGES.profile = async () => {
@@ -1082,7 +1113,7 @@ PAGES.profile = async () => {
   let p = (await sb.from("profiles").select("*").eq("username", u).maybeSingle()).data;
   if (!p){ setTitle("Profile"); el.innerHTML = notFound("Profile"); return; }
   const chan = isChannel(p), canEdit = S.manages(p.id), isMe = S.signedIn() && p.id === S.profile.id;
-  const tabsList = (p.is_model ? [["featured","Featured in"]] : []).concat([["videos","Videos"]], !chan && (isMe || p.is_model) ? [["model", isMe ? "Model" : "Model info"]] : [], [["playlists","Playlists"],["achievements","Achievements"]]);
+  const tabsList = (p.is_model ? [["featured","Featured in"]] : []).concat([["videos","Videos"],["playlists","Playlists"],["achievements","Achievements"]]);
   let tab = tabsList.some(t => t[0] === param("tab")) ? param("tab") : tabsList[0][0];
   const [stats, st, vidsR, listsR, manager, runs] = await Promise.all([
     profileStats(p.id), myState(),
@@ -1151,11 +1182,6 @@ PAGES.profile = async () => {
       const fv = await videosByIds(fr.map(r => r.video_id)), fm = await hydrate(fv);
       if (tab !== "featured" || !$("#ptab")) return;
       $("#ptab").innerHTML = fv.length ? grid(fv, fm) : empty("Not featured yet", "Videos " + displayName(p) + " is tagged in will show up here.");
-    } else if (tab === "model"){
-      t.innerHTML = '<div class="loading" style="padding:30px 0"><span class="spin"></span></div>';
-      const html = isMe ? await modelTabMine(p) : modelInfo(p);
-      if (tab !== "model" || !$("#ptab")) return;
-      $("#ptab").innerHTML = html; wireModelTab(p, () => paint());
     } else if (tab === "playlists"){
       t.innerHTML = (isMe ? '<div style="margin-bottom:14px"><button class="btn primary" id="newPl">New playlist</button></div>' : "") + (lists.length ? '<div class="loading" style="padding:30px 0"><span class="spin"></span></div>' : empty("No playlists", isMe ? "Save videos into playlists from the player." : "No playlists here yet."));
       const wire = () => { const np = $("#newPl"); if (np) np.addEventListener("click", () => newPlaylist(pl => { location.href = "/playlist/?p=" + encodeURIComponent(pl.id); })); };

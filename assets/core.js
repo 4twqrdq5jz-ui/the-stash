@@ -132,8 +132,9 @@ function anniversary(created, now){
 function badges(p){
   if (!p) return "";
   const a = p.created_at ? anniversary(p.created_at) : null;
-  return (a && a.today ? '<span class="badge anniv" title="' + ordinal(a.years) + ' Stash anniversary today">🎂 ' + a.years + (a.years === 1 ? " year" : " years") + '</span>' : "") + (p.is_verified ? '<span class="badge verified" title="Verified account" aria-label="Verified account"><img src="/assets/verified.png" alt=""></span>' : "") + (p.is_founder ? '<span class="badge founder" title="Founding account">Founder</span>' : "") + (p.kind === "channel" ? '<span class="badge channel">Channel</span>' : "") + (p.is_model ? '<span class="badge model">Model</span>' : "");
+  return (a && a.today ? '<span class="badge anniv" title="' + ordinal(a.years) + ' Stash anniversary today">🎂 ' + a.years + (a.years === 1 ? " year" : " years") + '</span>' : "") + verifiedBadge(p) + (p.is_founder ? '<span class="badge founder" title="Founding account">Founder</span>' : "") + (p.kind === "channel" ? '<span class="badge channel">Channel</span>' : "") + (p.is_model ? '<span class="badge model">Model</span>' : "");
 }
+function verifiedBadge(p){ return p && p.is_verified ? '<span class="badge verified" title="Verified account" aria-label="Verified account"><img src="/assets/verified.png" alt=""></span>' : ""; }
 const displayName = p => p ? (p.display_name || p.username || "Unknown") : "Unknown";
 function chAvatar(c, size){ return '<span class="chav" style="width:' + size + 'px;height:' + size + 'px;font-size:' + Math.round(size * .45) + 'px;background:' + colorFor(c ? c.id : "x") + '" aria-hidden="true">' + initials(c ? c.name : "?") + '</span>'; }
 function thumbInner(v){ return v.thumb_path ? '<img src="' + esc(pub("images", v.thumb_path)) + '" alt="" loading="lazy">' : '<span class="ph" style="background:' + colorFor(v.owner_id) + '">▶</span>'; }
@@ -145,7 +146,7 @@ function vcard(v, maps, opts){
   const href = esc(watchUrl(v.id, opts.list));
   return '<article class="vcard"><a class="thumb" href="' + href + '" aria-label="Play ' + esc(v.title) + '">' + thumbInner(v) + (v.duration ? '<span class="dur">' + fmtDur(v.duration) + '</span>' : "") + '</a>' +
     '<div class="vmeta">' + (opts.compact ? "" : '<a href="' + ohref + '" aria-label="' + esc(displayName(o)) + '">' + avatar(o, 36) + '</a>') +
-    '<div style="min-width:0"><a class="vtitle" href="' + href + '">' + esc(v.title) + '</a><a class="vsub" href="' + ohref + '">' + esc(displayName(o)) + '</a>' +
+    '<div style="min-width:0"><a class="vtitle" href="' + href + '">' + esc(v.title) + '</a><a class="vsub" href="' + ohref + '">' + esc(displayName(o)) + (opts.showVerified ? verifiedBadge(o) : "") + '</a>' +
     '<div class="vsmall">' + (v.like_count ? plural(v.like_count, "like") + ", " : "") + esc(timeAgo(v.created_at)) + '</div></div></div></article>';
 }
 const PROFILE_COLS = "id,username,display_name,avatar_path,kind,is_founder,is_model,is_verified,user_id,manager_id,created_at";
@@ -302,7 +303,7 @@ function renderFooter(){
   applyLayout(savedLayout === "desktop" || savedLayout === "mobile" ? savedLayout : null);
   f.innerHTML = '<div class="foot-in"><div class="foot-brand"><a class="wordmark" href="/">the stash</a><p>Gay adult videos from verified 18+ creators. Watch free, no account needed.</p></div>' +
     '<nav class="foot-cols" aria-label="Footer"><div><h4>Explore</h4><a href="/">Home</a><a href="/channels/">Channels</a><a href="/categories/">Categories</a><a href="/search/">Search</a></div>' +
-    '<div><h4>Create</h4><a href="' + (App.profile ? esc(profileUrl(App.profile)) + '&tab=model' : '/login/?mode=signup') + '">Become a verified model</a><a href="/upload/">Upload a video</a><a href="/library/">Your library</a></div>' +
+    '<div><h4>Create</h4><a href="/model/">Become a verified model</a><a href="' + (App.isFounder() ? '/admin/?tab=channels' : esc(App.channelRequestUrl("new"))) + '">Become A Channel</a><a href="/upload/">Upload a video</a><a href="/library/">Your library</a></div>' +
     '<div><h4>Help</h4><a href="mailto:' + esc(support) + '">Contact support</a><a href="mailto:' + esc(support) + '?subject=' + encodeURIComponent("Content removal request") + '">Request content removal</a><a href="/2257/">2257 statement</a></div></nav></div>' +
     '<div class="foot-base"><span>© ' + new Date().getFullYear() + ' The Stash</span>' + (CFG.ADULT_CONTENT ? '<span>Adults only. Everyone appearing on The Stash was 18 or older when filmed, and is ID-verified. <a href="/2257/">18 U.S.C. 2257 statement</a></span>' : "") + '</div>' +
     '<div class="foot-preferences"><button class="btn sm ghost" id="siteLayout" type="button"></button><button class="btn sm ghost" id="themeToggle" type="button"></button></div>';
