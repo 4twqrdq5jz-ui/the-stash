@@ -585,7 +585,7 @@ PAGES.watch = async () => {
     '<section class="watch-panel" id="w-related" data-watch-panel="related" role="tabpanel" aria-labelledby="watchTabRelated" hidden></section>' +
     '<section class="watch-panel" id="w-next" data-watch-panel="recommended" role="tabpanel" aria-labelledby="watchTabRecommended"></section>' +
     '<section class="watch-panel comments" id="w-comments" data-watch-panel="comments" role="tabpanel" aria-labelledby="watchTabComments" hidden><h2 id="w-ccount">Comments</h2><div id="w-composer"></div><div id="w-clist"><div class="vsmall">Loading comments…</div></div></section>' +
-    '</div></div>';
+    '</div><aside class="wside" aria-label="Discover videos"><div class="wside-head"><h2>Something different</h2><p>Popular picks outside this video’s topics.</p></div><div class="discover-list" id="w-discover"><div class="vsmall">Loading picks…</div></div></aside></div>';
   const watchTabs = [...el.querySelectorAll("[data-watch-tab]")];
   const showWatchTab = name => {
     watchTabs.forEach(button => {
@@ -789,13 +789,42 @@ PAGES.watch = async () => {
       if (st.likes.has(x.id)) sc -= 1;
       return { x, sc: sc + Math.random() * 0.6 };
     }).sort((a, b) => b.sc - a.sc).slice(0, 20).map(o => o.x);
+    const discoveryPool = [...pool.values()];
+    const approvedModels = tags.filter(t => t.status === "approved").map(t => t.model_id);
+    let sharedModelVideos = new Set();
+    let modelCheckFailed = false;
+    if (approvedModels.length && discoveryPool.length){
+      const sharedModelResponse = await sb.from("video_models").select("video_id")
+        .in("video_id", discoveryPool.map(x => x.id)).in("model_id", approvedModels).eq("status", "approved");
+      if (sharedModelResponse.error) modelCheckFailed = true;
+      else sharedModelVideos = new Set((sharedModelResponse.data || []).map(x => x.video_id));
+    }
+    const discovery = discoveryPool.filter(x => {
+      if (x.owner_id === v.owner_id) return false;
+      if (sharedModelVideos.has(x.id)) return false;
+      const videoCats = Array.isArray(x.category_ids) && x.category_ids.length ? x.category_ids : (x.category_id ? [x.category_id] : []);
+      if (categoryIds.some(categoryId => videoCats.includes(categoryId))) return false;
+      return !String(x.title).toLowerCase().split(/\W+/).some(word => words.has(word));
+    }).sort((a, b) => {
+      const score = x => Math.log2(1 + (x.like_count || 0)) * 0.9 - Math.log2(1 + (x.dislike_count || 0)) * 0.5 +
+        2 * Math.exp(-((now - Date.parse(x.created_at)) / 86400000) / 14) + (fset.has(x.owner_id) ? 0.5 : 0);
+      return score(b) - score(a);
+    }).slice(0, 8);
     if (!inPlaylist && scored.length){ nextUrl = watchUrl(scored[0].id); nextTitle = scored[0].title; }
-    const maps = await hydrate(scored);
+    const maps = await hydrate([...new Map([...scored, ...discovery].map(x => [x.id, x])).values()]);
+    $("#w-discover").innerHTML = modelCheckFailed
+      ? '<p class="vsmall">Different picks couldn’t be checked. Try again later.</p>'
+      : discovery.length
+        ? discovery.map(x => vcard(x, maps, { compact: true })).join("")
+        : '<p class="vsmall">No different picks are available yet.</p>';
     h += '<div class="rechead">' + (inPlaylist ? "" : '<label class="toggle"><input type="checkbox" id="autoT"' + (autoplayOn() ? " checked" : "") + '><span class="sw" aria-hidden="true"></span>Autoplay</label>') + '</div>' +
       (scored.length ? '<div class="nextlist">' + scored.map(x => vcard(x, maps, { compact: true })).join("") + '</div>' : '<p class="vsmall">Nothing else in the stash yet.</p>');
     $("#w-next").innerHTML = h;
     const at = $("#autoT"); if (at) at.addEventListener("change", () => { S.lsSet("stash:autoplay", at.checked ? "1" : "0"); if (!at.checked) cancelUpNext(); });
-  })().catch(() => { $("#w-next").innerHTML = '<p class="vsmall">Recommended videos couldn\'t load.</p>'; });
+  })().catch(() => {
+    $("#w-next").innerHTML = '<p class="vsmall">Recommended videos couldn\'t load.</p>';
+    $("#w-discover").innerHTML = '<p class="vsmall">Different picks couldn\'t load.</p>';
+  });
 };
 
 /* ----- upload ----- */
